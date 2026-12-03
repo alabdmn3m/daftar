@@ -124,6 +124,7 @@ textarea.title-in{resize:none;overflow:hidden;font-weight:600}
 .day.wk{background:var(--sunk)}
 .day.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 .day.on span{color:var(--brand-ink);opacity:.85}
+.days-m{align-self:flex-start;margin-top:-6px;font-size:13px}.days-h{margin:-6px 0 0;font-size:12.5px;color:var(--faint)}
 .btn{border:0;border-radius:99px;padding:9px 18px;font-weight:600;font-size:14.5px;white-space:nowrap;transition:transform .12s}
 .btn:active{transform:scale(.97)}
 .btn.primary{background:var(--brand);color:var(--brand-ink)}
@@ -1078,6 +1079,9 @@ async function copyText(id,btn){
 /* ---------- builders ---------- */
 function seg(opts,cur,act,attr){return `<div class="seg" role="group">${opts.map(([v,l,c])=>`<button type="button" class="${cur===v?'on ':''}${c||''}" data-act="${act}" ${attr} data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`}
 const entSeg=(cur,act,attr)=>seg([['sadan','سدن','e-sadan'],['pm','المشاريع','e-pm'],['personal','شخصي','e-personal']],cur,act,attr);
+/* one day: a tap moves the task to the tapped day; «+ يوم آخر» (or a task already on several days) switches to picking several */
+function dayTap(b,v){const ds=b.days||[];if(ds.includes(v))return ds.filter(d=>d!==v);if(b._multi||ds.length>1)return [...ds,v];if(ds.length===1&&b.remindDate&&b.remindDate===ds[0])b.remindDate=v;return [v]}
+function daysMore(b,pre,attr){const n=(b.days||[]).length;if(b._multi||n>1)return `<p class="hint days-h">المس الأيام لإضافتها أو إزالتها.</p>`;return n===1?`<button type="button" class="btn quiet small days-m" data-act="${pre}-multi" ${attr}>+ يوم آخر</button>`:''}
 function daysStrip(sel,act,attr){
   const t=today();let h='<div class="days" role="group" aria-label="الأيام المناسبة">';
   for(let i=0;i<14;i++){const d=addDays(t,i);const dt=fromIso(d);const on=sel.includes(d);const wk=dt.getDay()===5||dt.getDay()===6;
@@ -1193,7 +1197,7 @@ function renderReview0(){
      <div class="rv-top"><textarea class="in title-in" rows="1" id="p-title-${p._k}" data-bind="p-title" ${a} aria-label="العنوان" dir="rtl">${esc(p.title)}</textarea><button class="ic" data-act="p-del" ${a} aria-label="استبعد هذا العنصر">${I.x}</button></div>
      ${seg([['task','مهمة'],['meeting','موعد']],p.type,'p-type',a)}
      ${entSeg(p.entity,'p-ent',a)}
-     ${p.type==='task'?seg([['big','كبيرة'],['small','صغيرة']],p.size,'p-size',a)+daysStrip(p.days,'p-day',a)+taskFields(p,'p',p._k,a):mtgFields(p,'p',p._k,a)}
+     ${p.type==='task'?seg([['big','كبيرة'],['small','صغيرة']],p.size,'p-size',a)+daysStrip(p.days,'p-day',a)+daysMore(p,'p',a)+taskFields(p,'p',p._k,a):mtgFields(p,'p',p._k,a)}
      ${p.canDo?`<p class="rv-note">أقدر أجهّز لك: ${esc(p.canDoKind)}</p>`:''}
    </article>`}).join('')}
    ${S.clashAsk==='p'?clashAskHTML('p-add-ok',null,'أضف'):''}<div class="review-actions"><button class="btn primary" data-act="p-add">أضف</button><button class="btn quiet" data-act="p-clear">إلغاء</button></div></div>`;
@@ -1206,7 +1210,7 @@ function editorHTML(it){
     <textarea class="in title-in" rows="1" id="e-title-${it.id}" data-bind="e-title" ${a} aria-label="العنوان" dir="rtl">${esc(b.title)}</textarea>
     ${seg([['task','مهمة'],['meeting','موعد']],b.type,'e-type',a)}${b.type!==it.type?`<p class="hint" style="margin:0;font-size:12.5px;color:var(--faint)">${b.type==='meeting'?'تتحول إلى موعد له وقت ومدة. الحفظ يعيد إضافتها للتقويم.':'يتحول إلى مهمة، ويصير وقته تذكيرًا. الحفظ يعيد إضافته للتقويم.'}</p>`:''}
     ${entSeg(b.entity,'e-ent',a)}
-    ${b.type==='task'?workPick(b.work,a)+seg([['big','كبيرة'],['small','صغيرة']],b.size,'e-size',a)+daysStrip(b.days,'e-day',a)+taskFields(b,'e',it.id,a):mtgFields(b,'e',it.id,a)}
+    ${b.type==='task'?workPick(b.work,a)+seg([['big','كبيرة'],['small','صغيرة']],b.size,'e-size',a)+daysStrip(b.days,'e-day',a)+daysMore(b,'e',a)+taskFields(b,'e',it.id,a):mtgFields(b,'e',it.id,a)}
     ${S.clashAsk===it.id?clashAskHTML('e-save-ok',it.id,'احفظ'):''}<div class="panel-actions"><button class="btn primary small" data-act="e-save" ${a}>حفظ</button><button class="btn quiet small" data-act="e-cancel" ${a}>إلغاء</button>${it.type==='meeting'&&!repF(it)&&it.date&&it.date>=today()?`<button class="btn quiet small" style="margin-inline-start:auto" data-act="mtg-cxl" ${a}>اجعله ملغى</button>`:''}<button class="btn small" style="${it.type==='meeting'&&!repF(it)&&it.date&&it.date>=today()?'':'margin-inline-start:auto;'}background:transparent;color:var(--late)" data-act="askdel" ${a}>احذف</button></div>
   </div>`;
 }
@@ -1900,6 +1904,7 @@ async function saveEditor(id){
     it.due=b.due||null;it.dueTime=it.due?(b.dueTime||null):null;
     it.remindTime=b.remindTime||null;it.remindDate=it.remindTime?(b.remindDate||null):null;if(it.remindTime&&!it.remindDate)fixRemind(it);
     {const a0=(before.days||[]).slice().sort()[0],a1=(it.days||[]).slice().sort()[0];if(a0&&a1&&a0!==a1&&it.remindDate&&it.remindDate===before.remindDate)remFollow(it,a1,a0)}
+    if(JSON.stringify((before.days||[]).slice().sort())===JSON.stringify(it.days)&&it.days.length===1&&before.remindDate&&it.remindDate&&it.remindDate!==before.remindDate&&(it.days[0]===before.remindDate||it.days[0]<=t))it.days=[it.remindDate];
     const wf=(b.waitingFor||'').trim();it.waitingFor=wf||null;it.followUp=wf?(b.followUp||addDays(today(),2)):null;if(wf){it.topDate=null}
     repSet(it,b.rep&&b.rep.f,anc0===repAnchor(it)?rep0:null);repEndApply(it,b.rep);const repCh=JSON.stringify(rep0)!==JSON.stringify(it.rep||null);
     if(JSON.stringify(before.days||[])!==JSON.stringify(it.days||[])||before.remindDate!==it.remindDate||before.due!==it.due){it.rvOk=t;it.pAck=it.postponed||0}
@@ -1944,7 +1949,7 @@ document.addEventListener('click',async e=>{
     case 'p-rep':case 'e-rep':{const T=act[0]==='p'?P:S.eb;if(!T)break;if(act[0]==='e'){const te=document.getElementById('e-title-'+id);if(te)T.title=te.value}const o=T.rep||{};T.rep=v?Object.assign({f:v},o.u?{u:o.u}:{},o.n?{n:o.n}:{},o.em!==undefined?{em:o.em}:{}):null;if(T.rep&&T.rep.n){const a=repAnchor(T);if(a)T.rep.u=repUntilN(a,T.rep.f,T.rep.d,T.rep.n)}act[0]==='p'?renderReview():render();break}
     case 'p-repend':case 'e-repend':{const T=act[0]==='p'?P:S.eb;if(!T||!T.rep)break;if(act[0]==='e'){const te=document.getElementById('e-title-'+id);if(te)T.title=te.value}T.rep=Object.assign({f:T.rep.f},T.rep.d?{d:T.rep.d}:{},{em:v});act[0]==='p'?renderReview():render();break}
     case 'p-rem':case 'e-rem':{const T=act[0]==='p'?P:S.eb;if(!T)break;if(act[0]==='e'){const te=document.getElementById('e-title-'+id);if(te)T.title=te.value}const m=+v;let r=remOf(T);r=r.includes(m)?r.filter(x=>x!==m):[...r,m];if(!r.length){note('اترك تذكيرًا واحدًا على الأقل.',2500);break}T.rem=r;act[0]==='p'?renderReview():render();break}
-    case 'p-day':if(P){P.days=P.days.includes(v)?P.days.filter(d=>d!==v):[...P.days,v].sort();renderReview()}break;
+    case 'p-day':if(P){P.days=dayTap(P,v).sort();renderReview()}break;
     case 'p-del':S.pending=S.pending.filter(p=>p._k!==k);if(!S.pending.length)S.phase='idle';renderReview();break;
     case 'p-add':if(S.clashAsk!=='p'&&(S.pending||[]).some(q=>clashOf(q,null,q.type==='meeting'?'meeting':'task').length)){S.clashAsk='p';renderReview();setTimeout(()=>{const x=document.querySelector('.clash.ask');x&&x.scrollIntoView({block:'center',behavior:'smooth'})},50);break}S.clashAsk=null;addPending();break;case 'p-add-ok':S.clashAsk=null;addPending();break;case 'clash-no':{const w=S.clashAsk;S.clashAsk=null;if(w==='p')renderReview();else render();setTimeout(()=>{const x=document.querySelector('.clash');x&&x.scrollIntoView({block:'center',behavior:'smooth'})},50)}break;
     case 'p-mday':case 'e-mday':{const T=act[0]==='p'?P:S.eb;if(T){T.date=T.date===v?null:v;act[0]==='p'?renderReview():render()}break}
@@ -2053,7 +2058,9 @@ case 'cal-mlist':S.calMList=!calMListOn();try{localStorage.setItem('daftar-cal-m
     case 'e-ent':if(S.eb){S.eb.entity=v;render()}break;
     case 'e-size':if(S.eb){S.eb.size=v;render()}break;
     case 'e-work':if(S.eb){const te=document.getElementById('e-title-'+id);if(te)S.eb.title=te.value;S.eb.work=v;S.eb.workSet=true;render()}break;
-    case 'e-day':if(S.eb){S.eb.days=S.eb.days.includes(v)?S.eb.days.filter(d=>d!==v):[...S.eb.days,v];render()}break;
+    case 'e-day':if(S.eb){S.eb.days=dayTap(S.eb,v);render()}break;
+    case 'e-multi':if(S.eb){S.eb._multi=true;render()}break;
+    case 'p-multi':if(P){P._multi=true;renderReview()}break;
     case 'e-type':if(S.eb&&v&&v!==S.eb.type){const b=S.eb;if(v==='meeting'){b.date=b.date||(b.days||[])[0]||b.remindDate||b.due||today();b.time=b.time||b.remindTime||b.dueTime||'';b.duration=b.duration||30}else{b.days=b.date?[b.date]:(b.days||[]);b.remindDate=b.date||b.remindDate||null;b.remindTime=b.time||b.remindTime||null;b._showRem=!!b.remindTime;b.size=b.size||'small'}b.type=v;render()}break;
     case 'e-save':{const o=get(id);if(o&&S.clashAsk!==id&&clashOf(Object.assign({},S.eb,{type:S.eb.type||o.type}),id,(S.eb.type||o.type)==='meeting'?'meeting':'task').length){S.clashAsk=id;render();setTimeout(()=>{const x=document.querySelector('.clash.ask');x&&x.scrollIntoView({block:'center',behavior:'smooth'})},50);break}S.clashAsk=null;saveEditor(id)}break;case 'e-save-ok':S.clashAsk=null;saveEditor(id);break;
     case 'e-cancel':S.clashAsk=null;S.editId=null;S.eb=null;render();break;
