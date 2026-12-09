@@ -1275,7 +1275,7 @@ function uWhen(it){const t=today();
 }
 function ciWhen(i,sel,k){if(k==='done')return{b:'✓',s:'منجز'};if(k==='cxl')return{b:i.time&&+i.duration<1440?mClock(i):'—',s:'ملغى'};if(i.type==='meeting'){if(+i.duration>=1440)return{b:'طوال اليوم',s:''};return i.time?{b:mClock(i),s:durLabel(i.duration||60)}:{b:'—',s:'بلا وقت',n:1}}if(i.due===sel&&i.dueTime)return{b:fmtClock(i.dueTime),s:'تسليم'};if(i.remindDate===sel&&i.remindTime)return{b:fmtClock(i.remindTime),s:'تذكير'};return{b:'—',s:i.due===sel?'تسليم':'مهمة',n:1}}
 /* v118: two open tasks whose times (reminder or due) fall within NEAR_MIN of each other on one day ring together; only times still ahead count */
-const NEAR_MIN=15;
+const NEAR_MIN=1; /* 9 Dec 2026: only reminders in the same minute ring together; 7:00 and 7:10 are not a clash */
 function taskNear(it){if(!it||it.type==='meeting'||it.status==='done')return[];const mn=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};const t0=today(),n0=nowHM();
   const at=(o,q)=>{const[d,t]=toTz(q.d,q.t,tzOf(o),HOME_TZ);return{d,t,x:mn(t)}};const ahead=p=>p.d>t0||(p.d===t0&&p.t>=n0);
   const mine=tPts(it).map(q=>at(it,q)).filter(ahead);if(!mine.length)return[];const out=[];
