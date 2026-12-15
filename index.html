@@ -1057,6 +1057,13 @@ async function calUpdate(id,bg){
   if(!S.mcp){it.calPend=1;it.calError=lead+'لا اتصال بالتقويم الآن. سيعيد الدفتر المحاولة تلقائيًا.';if(S.items.has(id))persist(it);return}
   try{await S.mcp.callTool(CAL,'update_event',Object.assign({eventId:it.calEventId},(({recurrenceData,...r})=>r)(calInput(it)),{useDefaultReminders:false,overrideReminders:remList(it)},it.type==='meeting'&&(it.cancelled||it._wasCx)?{availability:it.cancelled?'AVAILABILITY_FREE':'AVAILABILITY_BUSY'}:{}));it=get(id)||it;it.calError=null;it.calStatus='added';delete it.calPend}
   catch(e){it=get(id)||it;const gone=e&&e.code==='tool_error'&&/not ?found|404|deleted|410/i.test(String(e.message||''));
+    /* 15 Dec 2026: Google رفض تحديث حدث تراكمت عليه التذكيرات بعد تأجيلات كثيرة (400 maximum number of reminders):
+       لا يصلح بالتحديث، فيُحذف الحدث ويُنشأ من جديد بتذكير واحد. إن تعذّر الحذف لا يُنشأ حدث آخر حتى لا يتكرر */
+    if(e&&e.code==='tool_error'&&/number of reminders/i.test(String(e.message||''))){
+      let del=false;try{await S.mcp.callTool(CAL,'delete_event',{eventId:it.calEventId});del=true}catch(d){del=d&&d.code==='tool_error'&&/not ?found|404|deleted|410/i.test(String(d.message||''))}
+      it=get(id)||it;
+      if(del){it.calEventId=null;delete it.calPend;it.calError=null;it.calStatus='none';S.items.set(id,it);await persist(it);return calCreate(id)}
+      it.calPend=1;it.calError=lead+'تقويم Google رفض تحديث التذكير، وسيعيد الدفتر إنشاءه تلقائيًا.';if(S.items.has(id))persist(it);return}
     if(gone){delete it.calPend;it.calEventId=null;it.calStatus='none';it.calError=lead+'الحدث حُذف من التقويم. أضفه من جديد.'}
     else{it.calPend=1;it.calError=lead+calErr(e)+' سيعيد الدفتر المحاولة تلقائيًا.';if(!bg)note('لم يتحدّث التقويم الآن. سيعيد الدفتر المحاولة تلقائيًا.',5000)}}
   if(S.items.has(id))persist(it);
@@ -1837,7 +1844,7 @@ function renderMain(){
   }
   h+=`<section class="sec"><h2 class="sec-h">بياناتك</h2>
     ${S.imp?`<div class="confirm" style="background:var(--brand-tint)"><p style="color:var(--fg)">تستورد ${S.imp.length} عنصرًا؟ العناصر الموجودة بالرقم نفسه تُستبدل.</p><div><button class="btn primary small" data-act="imp-yes">استورد</button><button class="btn quiet small" data-act="imp-no">تراجع</button></div></div>`:''}
-    <div class="data-row">${S.dl?`<button class="btn quiet small" data-act="exp-csv">تصدير Excel</button><button class="btn quiet small" data-act="exp-json">نسخة احتياطية</button>`:''}<button class="btn quiet small" data-act="imp">استيراد نسخة</button></div><div class="data-row" style="margin-top:8px"><button class="btn quiet small" data-act="tools" aria-pressed="${!!S.toolsOn}">${S.toolsOn?'أخفِ مؤقت الوقت وأهم 3':'أظهر مؤقت الوقت وأهم 3'}</button></div>${window.DaftarCalHTML?window.DaftarCalHTML():''}${window.DaftarWidgetHTML?window.DaftarWidgetHTML():''}<p style="margin:10px 0 0;font-size:12px;color:var(--faint)">تحديث الصفحة: 13 ديسمبر 2026، 2:05 م · الإصدار v28</p></section>`;
+    <div class="data-row">${S.dl?`<button class="btn quiet small" data-act="exp-csv">تصدير Excel</button><button class="btn quiet small" data-act="exp-json">نسخة احتياطية</button>`:''}<button class="btn quiet small" data-act="imp">استيراد نسخة</button></div><div class="data-row" style="margin-top:8px"><button class="btn quiet small" data-act="tools" aria-pressed="${!!S.toolsOn}">${S.toolsOn?'أخفِ مؤقت الوقت وأهم 3':'أظهر مؤقت الوقت وأهم 3'}</button></div>${window.DaftarCalHTML?window.DaftarCalHTML():''}${window.DaftarWidgetHTML?window.DaftarWidgetHTML():''}<p style="margin:10px 0 0;font-size:12px;color:var(--faint)">تحديث الصفحة: 15 ديسمبر 2026، 2:10 م · الإصدار v29</p></section>`;
   m.innerHTML=h;
 }
 function growTitles(){document.querySelectorAll('textarea.title-in').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'})}
