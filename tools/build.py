@@ -8,7 +8,7 @@ src = (ROOT / 'src' / 'notebook.html').read_text(encoding='utf-8')
 
 WIDGET_FEED = r'''window.DaftarWidgetFeed=function(){
   if (!S.ready) return null;
-  const t = today(), days = {};
+  const t = today(), days = {}, meets = {};
   for (let i = 0; i < 7; i++) {
     const k = addDays(t, i), list = [];
     for (const it of S.items.values()) {
@@ -23,8 +23,19 @@ WIDGET_FEED = r'''window.DaftarWidgetFeed=function(){
       list.push({ t: it.title, e: ENT[it.entity] ? it.entity : 'personal', k: kind, tm });
     }
     if (list.length) days[k] = list.sort((a, b) => (a.tm || '99') < (b.tm || '99') ? -1 : 1);
+    /* المواعيد في مفتاح مستقل حتى لا تتكرر في الودجت القديم الذي يقرؤها من تقويم الآيفون */
+    const mt = [];
+    for (const it of S.items.values()) {
+      if (it.type !== 'meeting' || it.cancelled || !it.date) continue;
+      if (!(it.date === k || (repF(it) && occIn(it, k, k).length))) continue;
+      const all = +it.duration >= 1440 || !it.time;
+      let tm = all ? null : it.time;
+      if (tm && tzOf(it) !== DEV_TZ) { const r = toTz(k, tm, tzOf(it), DEV_TZ); if (r[0] === k) tm = r[1]; }
+      mt.push({ t: it.title, e: ENT[it.entity] ? it.entity : 'personal', tm, m: all ? 1440 : (+it.duration || 60) });
+    }
+    if (mt.length) meets[k] = mt.sort((a, b) => (a.tm || '00') < (b.tm || '00') ? -1 : 1);
   }
-  return { v: 1, days };
+  return { v: 2, days, meets };
 };'''
 
 # تاريخ آخر تحديث يُكتب عند البناء (بتوقيت الرياض) مع رقم الإصدار، بدل تاريخ الدفتر القديم الثابت

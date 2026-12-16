@@ -1844,7 +1844,7 @@ function renderMain(){
   }
   h+=`<section class="sec"><h2 class="sec-h">بياناتك</h2>
     ${S.imp?`<div class="confirm" style="background:var(--brand-tint)"><p style="color:var(--fg)">تستورد ${S.imp.length} عنصرًا؟ العناصر الموجودة بالرقم نفسه تُستبدل.</p><div><button class="btn primary small" data-act="imp-yes">استورد</button><button class="btn quiet small" data-act="imp-no">تراجع</button></div></div>`:''}
-    <div class="data-row">${S.dl?`<button class="btn quiet small" data-act="exp-csv">تصدير Excel</button><button class="btn quiet small" data-act="exp-json">نسخة احتياطية</button>`:''}<button class="btn quiet small" data-act="imp">استيراد نسخة</button></div><div class="data-row" style="margin-top:8px"><button class="btn quiet small" data-act="tools" aria-pressed="${!!S.toolsOn}">${S.toolsOn?'أخفِ مؤقت الوقت وأهم 3':'أظهر مؤقت الوقت وأهم 3'}</button></div>${window.DaftarCalHTML?window.DaftarCalHTML():''}${window.DaftarWidgetHTML?window.DaftarWidgetHTML():''}<p style="margin:10px 0 0;font-size:12px;color:var(--faint)">تحديث الصفحة: 15 ديسمبر 2026، 2:10 م · الإصدار v29</p></section>`;
+    <div class="data-row">${S.dl?`<button class="btn quiet small" data-act="exp-csv">تصدير Excel</button><button class="btn quiet small" data-act="exp-json">نسخة احتياطية</button>`:''}<button class="btn quiet small" data-act="imp">استيراد نسخة</button></div><div class="data-row" style="margin-top:8px"><button class="btn quiet small" data-act="tools" aria-pressed="${!!S.toolsOn}">${S.toolsOn?'أخفِ مؤقت الوقت وأهم 3':'أظهر مؤقت الوقت وأهم 3'}</button></div>${window.DaftarCalHTML?window.DaftarCalHTML():''}${window.DaftarWidgetHTML?window.DaftarWidgetHTML():''}<p style="margin:10px 0 0;font-size:12px;color:var(--faint)">تحديث الصفحة: 16 ديسمبر 2026، 5:55 م · الإصدار v30</p></section>`;
   m.innerHTML=h;
 }
 function growTitles(){document.querySelectorAll('textarea.title-in').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'})}
@@ -2297,7 +2297,7 @@ async function connectOnce(){
 window.addEventListener('daftar-rerender',()=>{try{render()}catch(_){}});
 window.DaftarWidgetFeed=function(){
   if (!S.ready) return null;
-  const t = today(), days = {};
+  const t = today(), days = {}, meets = {};
   for (let i = 0; i < 7; i++) {
     const k = addDays(t, i), list = [];
     for (const it of S.items.values()) {
@@ -2312,8 +2312,19 @@ window.DaftarWidgetFeed=function(){
       list.push({ t: it.title, e: ENT[it.entity] ? it.entity : 'personal', k: kind, tm });
     }
     if (list.length) days[k] = list.sort((a, b) => (a.tm || '99') < (b.tm || '99') ? -1 : 1);
+    /* المواعيد في مفتاح مستقل حتى لا تتكرر في الودجت القديم الذي يقرؤها من تقويم الآيفون */
+    const mt = [];
+    for (const it of S.items.values()) {
+      if (it.type !== 'meeting' || it.cancelled || !it.date) continue;
+      if (!(it.date === k || (repF(it) && occIn(it, k, k).length))) continue;
+      const all = +it.duration >= 1440 || !it.time;
+      let tm = all ? null : it.time;
+      if (tm && tzOf(it) !== DEV_TZ) { const r = toTz(k, tm, tzOf(it), DEV_TZ); if (r[0] === k) tm = r[1]; }
+      mt.push({ t: it.title, e: ENT[it.entity] ? it.entity : 'personal', tm, m: all ? 1440 : (+it.duration || 60) });
+    }
+    if (mt.length) meets[k] = mt.sort((a, b) => (a.tm || '00') < (b.tm || '00') ? -1 : 1);
   }
-  return { v: 1, days };
+  return { v: 2, days, meets };
 };
 /* للاختبار المحلي فقط: لا يُكشف شيء على الموقع المنشور */
 if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname))window.__d={S,rrOf,repTxt,occIn,repRoll,fire};
