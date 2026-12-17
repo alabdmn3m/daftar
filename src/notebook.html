@@ -1291,7 +1291,7 @@ function uWhen(it){const t=today();
   if(d===t)return tm?{b:fmtClock(tm),s:k}:{b:'—',s:'بلا وقت',n:1};
   /* عمود «متى» ضيق: السنة تنزل للسطر الثاني بدل أن تزاحم العنوان */
   const yy=yrTag(fromIso(d)),bd=yy?shortDay(d).replace(yy,''):shortDay(d);
-  return{b:bd,s:(yy?yy.trim()+' · ':'')+(tm?k+' '+fmtClock(tm):k)};
+  return{b:bd,y:yy?yy.trim():'',s:tm?k+' '+fmtClock(tm):k};
 }
 function ciWhen(i,sel,k){if(k==='done')return{b:'✓',s:'منجز'};if(k==='cxl')return{b:i.time&&+i.duration<1440?mClock(i):'—',s:'ملغى'};if(i.type==='meeting'){if(+i.duration>=1440)return{b:'طوال اليوم',s:''};return i.time?{b:mClock(i),s:durShort(i.duration||60)}:{b:'—',s:'بلا وقت',n:1}}if(i.due===sel&&i.dueTime)return{b:fmtClock(i.dueTime),s:'تسليم'};if(i.remindDate===sel&&i.remindTime)return{b:fmtClock(i.remindTime),s:'تذكير'};return{b:'—',s:i.due===sel?'تسليم':'مهمة',n:1}}
 /* v118: two open tasks whose times (reminder or due) fall within NEAR_MIN of each other on one day ring together; only times still ahead count */
@@ -1324,7 +1324,7 @@ function uRow(it){
   const cal=busy?'<span class="pill next">يُضاف للتقويم…</span>':need?`<span class="pill next">غير مضاف</span><button class="btn quiet small" data-act="cal-add" ${a}>أضف للتقويم</button>`:'';
   const showDone=!isM||!it.date||it.date<=t;
   return `<li class="${isM?'':'row '}mtg drow e-${it.entity}" id="row-${it.id}">
-    <div class="when${w.n?' none':''}${w.m?' miss':''}${!isM&&!W&&taskState(it).k==='late'?' late':''}"><b>${esc(w.b)}</b>${w.s?`<span>${esc(w.s)}</span>`:''}</div>
+    <div class="when${w.n?' none':''}${w.m?' miss':''}${!isM&&!W&&taskState(it).k==='late'?' late':''}"><b>${esc(w.b)}</b>${w.y?`<span class="num">${esc(w.y)}</span>`:''}${w.s?`<span>${esc(w.s)}</span>`:''}</div>
     <div class="body"><button class="title" data-act="edit" ${a}>${catIc(it)}${esc(it.title)}</button>
       <div class="meta">${meta}</div>
       ${cal||it.calError?`<div class="cal">${cal}${it.calError?`<span class="err">${esc(it.calError)}</span>`:''}</div>`:''}</div>
@@ -1804,7 +1804,10 @@ function renderMain(){
       if(nM||nT){S._upCtx=1;h+=`<section class="sec" id="sec-up"><h2 class="sec-h">القادم <span class="cnt num">${nM+nT}</span><small class="sec-s">خلال 7 أيام</small></h2>${nM&&nT?`<div class="up-f">${seg([['all','الكل'],['mtg','المواعيد '+nM],['task','المهام '+nT]],uf,'up-f','')}</div>`:''}${its.length?listHTML('mtgup',its,i=>i.type==='meeting'?mtgRow(i):taskRow(i),3):`<p class="empty">${uf==='task'?'لا مهام قادمة خلال 7 أيام.':'لا مواعيد قادمة خلال 7 أيام.'}</p>`}</section>`;S._upCtx=0}}
       if(big.length)h+=`<section class="sec"><h2 class="sec-h">المهام الكبيرة <span class="cnt num">${big.length}</span></h2>${listHTML('big',big,taskRow)}</section>`;
     if(small.length)h+=`<section class="sec"><h2 class="sec-h">المهام الصغيرة <span class="cnt num">${small.length}</span></h2>${listHTML('small',small,taskRow)}</section>`;
-    {const lat=tasksAll.filter(i=>!attIds.has(i.id)&&isLater(i)&&!upIds.has(i.id)&&(S.filter==='all'||(ENT[i.entity]?i.entity:'personal')===S.filter)).sort((a,b)=>anc(a)<anc(b)?-1:1);if(lat.length)h+=`<section class="sec" id="sec-later"><h2 class="sec-h">مهام لاحقة <span class="cnt num">${lat.length}</span><small class="sec-s">بعد 7 أيام · تصعد قرب موعدها</small></h2>${listHTML('later',lat,taskRow,3)}</section>`}
+    {const lat=tasksAll.filter(i=>!attIds.has(i.id)&&isLater(i)&&!upIds.has(i.id)&&(S.filter==='all'||(ENT[i.entity]?i.entity:'personal')===S.filter)).sort((a,b)=>anc(a)<anc(b)?-1:1);/* 17 Dec 2026: what is more than a month away folds into one line, so a renewal a year out does not stand beside next week's work; nothing leaves the page */
+     const M30=addDays(t,29),near=lat.filter(i=>(anc(i)||'')<=M30),far=lat.filter(i=>(anc(i)||'')>M30),fo=!!S.expand.laterfar;
+     const farH=far.length?`${fo?far.map(taskRow).join(''):''}<li><button class="more" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px;letter-spacing:0;min-height:34px;padding:0 14px" data-act="${fo?'less':'more'}" data-v="laterfar" aria-expanded="${fo}">${fo?'إخفاء':`بعد أكثر من شهر <span class="num">(${far.length})</span>`}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="flex:none;${fo?'transform:rotate(180deg)':''}"><path d="M6 9l6 6 6-6"/></svg></button></li>`:'';
+     if(lat.length)h+=`<section class="sec" id="sec-later"><h2 class="sec-h">مهام لاحقة <span class="cnt num">${lat.length}</span><small class="sec-s">بعد أسبوع · تصعد قبل موعدها</small></h2>${near.length?listHTML('later',near,taskRow,3).replace(/<\/ul>$/,farH+'</ul>'):`<ul class="list">${farH}</ul>`}</section>`}
     if(h.length===g0&&S.filter!=='all'&&!S.q.trim())h+=`<p class="empty">لا مهام مفتوحة في «${{sadan:'سدن',pm:'المشاريع',personal:'شخصي'}[S.filter]}».</p>`;
   }
   h+='</div>';
